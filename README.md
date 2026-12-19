@@ -8,12 +8,13 @@ A standalone Python adaptation of Enzo's member ban, kick, and support ticket wo
 2. Create a separate Discord application and bot. Invite it to a test server with the bot and applications.commands scopes. Use a bot you control; slash command sync replaces that application's guild command list. Do not use a production bot token.
 3. Give the bot View Channel, Send Messages, Read Message History, Manage Channels, Manage Roles, Ban Members, and Kick Members where applicable. Do not grant Administrator. Put the bot's role above the support role and moderatable members. Create a support category and dedicated support role. Administrators can still see ticket channels; do not use tickets for secrets or payment details.
 4. In your local environment set `DISCORD_TOKEN`, `DISCORD_GUILD_ID`, `SUPPORT_CATEGORY_ID`, and `SUPPORT_ROLE_ID`. Use IDs from your own server. Do not commit them or any token. This app reads environment variables and does not load a dotenv file. Optionally set `TICKET_DB` to a private writable database location.
-5. Start with `python enzo_community.py`. Run only one instance per database. Check that the test bot appears and all four slash commands are listed.
+5. Start with `python enzo_community.py`. Run only one instance per database. Check that the test bot appears and all five slash commands are listed.
 
+- `/hello`: privately greets you by display name without pinging anyone.
 - `/ban` and `/kick`: one member at a time, checked against actor and bot permissions and role hierarchy. Ban does not delete messages.
 - `/ticket-open`: a private support channel visible to the requester, configured support role, and the bot, subject to Discord administrator overrides. One open ticket per member.
 - `/ticket-close confirm:True`: deletes the channel when used by the opener, support role, or someone with Manage Channels. No transcript is saved. Local SQLite stores only guild, opener, and channel IDs and removes the mapping when closed.
 
-Run `python -m unittest -v` for local policy and storage tests. Before a public deployment, test all four commands in a separate Discord server with a regular member, a support member, and a moderator; confirm an unrelated member cannot see the ticket.
+Run `python -m unittest -v` for local greeting, policy, and storage tests. Before a public deployment, test all five commands in a separate Discord server with a regular member, a support member, and a moderator; confirm an unrelated member cannot see the ticket.
 
 Licensed under Apache-2.0; see LICENSE.

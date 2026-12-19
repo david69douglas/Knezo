@@ -85,6 +85,11 @@ def create_client(guild_id, category_id, support_role_id, tickets):
             return
         await i.followup.send(f"Action recorded: {action}. See your server audit log.", ephemeral=True)
 
+    @tree.command(name="hello", description="Get a private greeting from Enzo", guild=scope)
+    async def hello(i: discord.Interaction):
+        name = discord.utils.escape_mentions(discord.utils.escape_markdown(i.user.display_name))
+        await i.response.send_message(f"Hello, {name}!", ephemeral=True, allowed_mentions=NO_MENTIONS)
+
     @tree.command(name="ban", description="Ban a member without deleting message history", guild=scope)
     @app_commands.default_permissions(ban_members=True)
     async def ban(i: discord.Interaction, member: discord.Member, reason: str = "No reason provided"):
