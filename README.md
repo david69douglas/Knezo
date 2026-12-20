@@ -17,4 +17,9 @@ A standalone Python adaptation of Enzo's member ban, kick, and support ticket wo
 
 Run `python -m unittest -v` for local greeting, policy, and storage tests. Before a public deployment, test all five commands in a separate Discord server with a regular member, a support member, and a moderator; confirm an unrelated member cannot see the ticket.
 
+### Troubleshoot ticket setup
+
+- **“Support is not configured.”** Check that `SUPPORT_CATEGORY_ID` points to a category (not a text channel) and `SUPPORT_ROLE_ID` points to a dedicated, manually managed role below the bot's highest role. Check the bot's effective **Manage Channels** and **Manage Roles** permissions on that category, including its permission overrides.
+- **“Discord did not create a ticket.”** The setup checks passed, but Discord rejected or did not complete channel creation. Check whether the category has room for another channel and whether the bot can grant the permissions it uses for participants: **View Channel**, **Send Messages**, and **Read Message History**. Don't grant Administrator to troubleshoot.
+
 Licensed under Apache-2.0; see LICENSE.
