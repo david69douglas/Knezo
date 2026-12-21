@@ -17,6 +17,15 @@ A standalone Python adaptation of Enzo's member ban, kick, and support ticket wo
 
 Run `python -m unittest -v` for local greeting, policy, and storage tests. Before a public deployment, test all five commands in a separate Discord server with a regular member, a support member, and a moderator; confirm an unrelated member cannot see the ticket.
 
+### Smoke-test the support ticket flow
+
+Use two regular test members without Administrator or support roles, plus one test account with the support role. Use a disposable ticket with no real support information.
+
+1. As the first regular member, run `/ticket-open` twice. Both replies should point to the same ticket, not create two channels.
+2. Open the channel as the support member. As the second regular member, confirm the channel is not visible in the sidebar or accessible from its direct link.
+3. As the opener, run `/ticket-close confirm:False` and confirm the channel stays open. Then run it with `confirm:True` and confirm the channel disappears.
+4. As the opener, run `/ticket-open` again. It should create a fresh ticket, not point back to the deleted channel.
+
 ### Troubleshoot ticket setup
 
 - **“Support is not configured.”** Check that `SUPPORT_CATEGORY_ID` points to a category (not a text channel) and `SUPPORT_ROLE_ID` points to a dedicated, manually managed role below the bot's highest role. Check the bot's effective **Manage Channels** and **Manage Roles** permissions on that category, including its permission overrides.
