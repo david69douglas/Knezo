@@ -73,5 +73,59 @@ class GreetingTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(r"\*\*friend\*\*", text)
 
 
+class TicketCloseTests(unittest.IsolatedAsyncioTestCase):
+    def make_fixture(self, member_id, roles=(), manage_channels=False):
+        from unittest.mock import Mock
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        tickets = Tickets(Path(tmp.name) / "tickets.sqlite3")
+        tickets.add(1, 2, 10)
+        # Real SQLite state with synthetic Discord objects; no connection.
+        client = create_client(1, 20, 30, tickets)
+        command = client._connection._command_tree.get_command(
+            "ticket-close", guild=discord.Object(id=1)
+        )
+        self.assertIsNotNone(command)
+        member = Mock(spec=discord.Member)
+        member.id = member_id
+        member.roles = [S(id=role_id) for role_id in roles]
+        member.guild_permissions = S(manage_channels=manage_channels)
+        channel = Mock(spec=discord.TextChannel)
+        channel.id = 10
+        channel.delete = AsyncMock()
+        interaction = S(
+            guild=S(id=1), user=member, channel=channel,
+            response=S(send_message=AsyncMock(), defer=AsyncMock()),
+            followup=S(send=AsyncMock()),
+        )
+        return command.callback, interaction, tickets
+
+    async def test_unrelated_member_cannot_delete_ticket(self):
+        close, interaction, tickets = self.make_fixture(4)
+        await close(interaction, True)
+        interaction.channel.delete.assert_not_awaited()
+        interaction.response.defer.assert_not_awaited()
+        interaction.response.send_message.assert_awaited_once()
+        self.assertTrue(interaction.response.send_message.await_args.kwargs["ephemeral"])
+        self.assertEqual(tickets.owner(1, 10), 2)
+
+    async def test_owner_must_confirm_deletion(self):
+        close, interaction, tickets = self.make_fixture(2)
+        await close(interaction, False)
+        interaction.channel.delete.assert_not_awaited()
+        interaction.response.defer.assert_not_awaited()
+        interaction.response.send_message.assert_awaited_once()
+        self.assertEqual(tickets.owner(1, 10), 2)
+
+    async def test_confirmed_owner_closes_ticket_once(self):
+        close, interaction, tickets = self.make_fixture(2)
+        await close(interaction, True)
+        interaction.channel.delete.assert_awaited_once()
+        self.assertIsNone(tickets.owner(1, 10))
+        await close(interaction, True)
+        interaction.channel.delete.assert_awaited_once()
+
+
 if __name__ == "__main__":
     unittest.main()
