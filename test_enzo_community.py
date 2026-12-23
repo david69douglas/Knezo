@@ -126,6 +126,27 @@ class TicketCloseTests(unittest.IsolatedAsyncioTestCase):
         await close(interaction, True)
         interaction.channel.delete.assert_awaited_once()
 
+    async def test_failed_delete_preserves_ticket_for_retry(self):
+        close, interaction, tickets = self.make_fixture(2)
+        interaction.channel.delete.side_effect = discord.Forbidden(
+            S(status=403, reason="Forbidden"), "Synthetic permission failure"
+        )
+        await close(interaction, True)
+        interaction.channel.delete.assert_awaited_once()
+        interaction.followup.send.assert_awaited_once_with(
+            "Discord did not close the ticket. Ask an administrator.", ephemeral=True
+        )
+        self.assertEqual(tickets.owner(1, 10), 2)
+        self.assertEqual(tickets.find(1, 2), 10)
+
+        interaction.channel.delete.side_effect = None
+        interaction.followup.send.reset_mock()
+        await close(interaction, True)
+        self.assertEqual(interaction.channel.delete.await_count, 2)
+        interaction.followup.send.assert_awaited_once_with("Ticket closed.", ephemeral=True)
+        self.assertIsNone(tickets.owner(1, 10))
+        self.assertIsNone(tickets.find(1, 2))
+
 
 if __name__ == "__main__":
     unittest.main()
