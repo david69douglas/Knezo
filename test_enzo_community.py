@@ -73,6 +73,42 @@ class GreetingTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(r"\*\*friend\*\*", text)
 
 
+class TicketOpenTests(unittest.IsolatedAsyncioTestCase):
+    async def test_existing_ticket_is_reused_without_creating_another(self):
+        from unittest.mock import Mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tickets = Tickets(Path(tmp) / "tickets.sqlite3")
+            tickets.add(1, 2, 10)
+            client = create_client(1, 20, 30, tickets)
+            command = client._connection._command_tree.get_command(
+                "ticket-open", guild=discord.Object(id=1)
+            )
+            self.assertIsNotNone(command)
+
+            member = Mock(spec=discord.Member)
+            member.id = 2
+            member.bot = False
+            channel = Mock(spec=discord.TextChannel)
+            channel.id = 10
+            channel.mention = "<#10>"
+            channel.permissions_for.return_value = S(view_channel=True)
+            guild = S(id=1, fetch_channel=AsyncMock(return_value=channel),
+                      create_text_channel=AsyncMock())
+            interaction = S(guild=guild, user=member,
+                            response=S(defer=AsyncMock()),
+                            followup=S(send=AsyncMock()))
+
+            await command.callback(interaction)
+            guild.fetch_channel.assert_awaited_once_with(10)
+            guild.create_text_channel.assert_not_awaited()
+            interaction.followup.send.assert_awaited_once_with(
+                "You already have <#10>", ephemeral=True
+            )
+            self.assertEqual(tickets.find(1, 2), 10)
+            self.assertEqual(tickets.owner(1, 10), 2)
+
+
 class TicketCloseTests(unittest.IsolatedAsyncioTestCase):
     def make_fixture(self, member_id, roles=(), manage_channels=False):
         from unittest.mock import Mock
