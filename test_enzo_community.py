@@ -108,6 +108,54 @@ class TicketOpenTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(tickets.find(1, 2), 10)
             self.assertEqual(tickets.owner(1, 10), 2)
 
+    async def test_failed_lookup_preserves_existing_ticket_for_retry(self):
+        from unittest.mock import Mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tickets = Tickets(Path(tmp) / "tickets.sqlite3")
+            tickets.add(1, 2, 10)
+            client = create_client(1, 20, 30, tickets)
+            command = client._connection._command_tree.get_command(
+                "ticket-open", guild=discord.Object(id=1)
+            )
+            self.assertIsNotNone(command)
+
+            member = Mock(spec=discord.Member)
+            member.id = 2
+            member.bot = False
+            channel = Mock(spec=discord.TextChannel)
+            channel.id = 10
+            channel.mention = "<#10>"
+            channel.permissions_for.return_value = S(view_channel=True)
+            guild = S(id=1, fetch_channel=AsyncMock(side_effect=[
+                discord.Forbidden(S(status=403, reason="Forbidden"), "Synthetic lookup failure"),
+                channel,
+            ]), create_text_channel=AsyncMock())
+
+            def interaction():
+                return S(guild=guild, user=member, response=S(defer=AsyncMock()),
+                         followup=S(send=AsyncMock()))
+
+            first = interaction()
+            await command.callback(first)
+            guild.fetch_channel.assert_awaited_once_with(10)
+            guild.create_text_channel.assert_not_awaited()
+            first.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
+            first.followup.send.assert_awaited_once_with(
+                "Could not check your existing ticket. Ask a moderator.", ephemeral=True
+            )
+            self.assertEqual(tickets.find(1, 2), 10)
+            self.assertEqual(tickets.owner(1, 10), 2)
+
+            retry = interaction()
+            await command.callback(retry)
+            self.assertEqual(guild.fetch_channel.await_count, 2)
+            guild.fetch_channel.assert_awaited_with(10)
+            guild.create_text_channel.assert_not_awaited()
+            retry.followup.send.assert_awaited_once_with("You already have <#10>", ephemeral=True)
+            self.assertEqual(tickets.find(1, 2), 10)
+            self.assertEqual(tickets.owner(1, 10), 2)
+
 
 class TicketCloseTests(unittest.IsolatedAsyncioTestCase):
     def make_fixture(self, member_id, roles=(), manage_channels=False):
