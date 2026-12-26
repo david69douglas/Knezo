@@ -156,6 +156,67 @@ class TicketOpenTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(tickets.find(1, 2), 10)
             self.assertEqual(tickets.owner(1, 10), 2)
 
+    async def test_deleted_ticket_is_replaced_once_with_private_ticket(self):
+        from unittest.mock import MagicMock, Mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tickets = Tickets(Path(tmp) / "tickets.sqlite3")
+            tickets.add(1, 2, 10)
+            client = create_client(1, 20, 30, tickets)
+            command = client._connection._command_tree.get_command(
+                "ticket-open", guild=discord.Object(id=1)
+            )
+            self.assertIsNotNone(command)
+
+            member = Mock(spec=discord.Member, id=2, bot=False)
+            category = Mock(spec=discord.CategoryChannel, id=20)
+            category.permissions_for.return_value = S(manage_channels=True, manage_roles=True)
+            role = MagicMock(spec=discord.Role, id=30, managed=False)
+            role.is_default.return_value = False
+            role.__ge__.return_value = False
+            bot = Mock(spec=discord.Member, id=3, top_role=Mock(spec=discord.Role))
+            everyone = Mock(spec=discord.Role)
+            channel = Mock(spec=discord.TextChannel, id=11, mention="<#11>")
+            channel.permissions_for.return_value = S(view_channel=True)
+            guild = S(id=1, me=bot, default_role=everyone,
+                      get_channel=Mock(return_value=category),
+                      get_role=Mock(return_value=role),
+                      fetch_channel=AsyncMock(side_effect=[
+                          discord.NotFound(S(status=404, reason="Not Found"), "Synthetic missing channel"),
+                          channel,
+                      ]), create_text_channel=AsyncMock(return_value=channel))
+
+            def interaction():
+                return S(guild=guild, user=member, response=S(defer=AsyncMock()),
+                         followup=S(send=AsyncMock()))
+
+            first = interaction()
+            await command.callback(first)
+            guild.fetch_channel.assert_awaited_once_with(10)
+            guild.create_text_channel.assert_awaited_once()
+            kwargs = guild.create_text_channel.await_args.kwargs
+            self.assertIs(kwargs["category"], category)
+            overwrites = kwargs["overwrites"]
+            self.assertEqual(set(overwrites), {everyone, member, role, bot})
+            self.assertIs(overwrites[everyone].view_channel, False)
+            for participant in (member, role, bot):
+                self.assertIs(overwrites[participant].view_channel, True)
+                self.assertIs(overwrites[participant].send_messages, True)
+                self.assertIs(overwrites[participant].read_message_history, True)
+            self.assertIsNone(tickets.owner(1, 10))
+            self.assertEqual(tickets.find(1, 2), 11)
+            self.assertEqual(tickets.owner(1, 11), 2)
+            first.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
+            first.followup.send.assert_awaited_once_with("Support ticket opened: <#11>", ephemeral=True)
+
+            retry = interaction()
+            await command.callback(retry)
+            guild.fetch_channel.assert_awaited_with(11)
+            guild.create_text_channel.assert_awaited_once()
+            retry.followup.send.assert_awaited_once_with("You already have <#11>", ephemeral=True)
+            self.assertEqual(tickets.find(1, 2), 11)
+            self.assertEqual(tickets.owner(1, 11), 2)
+
 
 class TicketCloseTests(unittest.IsolatedAsyncioTestCase):
     def make_fixture(self, member_id, roles=(), manage_channels=False):
