@@ -8,7 +8,7 @@ A standalone Python adaptation of Enzo's member ban, kick, and support ticket wo
 2. Create a separate Discord application and bot. Invite it to a test server with the bot and applications.commands scopes. Use a bot you control; slash command sync replaces that application's guild command list. Do not use a production bot token.
 3. Give the bot View Channel, Send Messages, Read Message History, Manage Channels, Manage Roles, Ban Members, and Kick Members where applicable. Do not grant Administrator. Put the bot's role above the support role and moderatable members. Create a support category and dedicated support role. Administrators can still see ticket channels; do not use tickets for secrets or payment details.
 4. In your local environment set `DISCORD_TOKEN`, `DISCORD_GUILD_ID`, `SUPPORT_CATEGORY_ID`, and `SUPPORT_ROLE_ID`. Use IDs from your own server. Do not commit them or any token. This app reads environment variables and does not load a dotenv file. Optionally set `TICKET_DB` to a private writable database location.
-5. Start with `python enzo_community.py`. Run only one instance per database. Check that the test bot appears and all five slash commands are listed.
+5. Start with `python enzo_community.py`. Run only one instance per database. Check that the test bot appears and all five slash commands are listed. In your test server, run `/hello` first: you should receive a private greeting containing your display name, without a ping. This checks basic connectivity before you test moderation or ticket creation.
 
 - `/hello`: privately greets you by display name without pinging anyone.
 - `/ban` and `/kick`: one member at a time, checked against actor and bot permissions and role hierarchy. Ban does not delete messages.
@@ -16,6 +16,16 @@ A standalone Python adaptation of Enzo's member ban, kick, and support ticket wo
 - `/ticket-close confirm:True`: deletes the channel when used by the opener, support role, or someone with Manage Channels. No transcript is saved. Local SQLite stores only guild, opener, and channel IDs and removes the mapping when closed.
 
 Run `python -m unittest -v` for local greeting, policy, and storage tests. Before a public deployment, test all five commands in a separate Discord server with a regular member, a support member, and a moderator; confirm an unrelated member cannot see the ticket.
+
+### Find the three configuration IDs
+
+Enable [Discord's Developer Mode](https://support.discord.com/hc/en-us/articles/206346498-Where-can-I-find-my-User-Server-Message-ID) in User Settings → Advanced. Use the IDs from your separate test server, not from the bot's application page:
+
+- `DISCORD_GUILD_ID`: the test server's ID (Copy Server ID), not the application/client ID.
+- `SUPPORT_CATEGORY_ID`: the ID of the support category itself (Copy Channel ID), not of a text channel inside it.
+- `SUPPORT_ROLE_ID`: the ID of the dedicated support role in Server Settings → Roles, not a user ID or bot role ID.
+
+All three values must be positive integers. Keep them in your local environment.
 
 ### Smoke-test the support ticket flow
 
