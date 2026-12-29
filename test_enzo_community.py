@@ -346,6 +346,54 @@ class TicketCloseTests(unittest.IsolatedAsyncioTestCase):
         await close(interaction, True)
         interaction.channel.delete.assert_awaited_once()
 
+    async def test_concurrent_owner_and_support_close_delete_once(self):
+        import asyncio
+        from unittest.mock import Mock
+
+        close, first, tickets = self.make_fixture(2)
+        support = Mock(spec=discord.Member, id=4)
+        support.roles = [S(id=30)]
+        support.guild_permissions = S(manage_channels=False)
+        deleting, release_delete, second_deferred = (asyncio.Event() for _ in range(3))
+
+        async def delete(**kwargs):
+            deleting.set()
+            await release_delete.wait()
+
+        async def defer_second(**kwargs):
+            second_deferred.set()
+
+        first.channel.delete.side_effect = delete
+        second = S(guild=first.guild, user=support, channel=first.channel,
+                   response=S(send_message=AsyncMock(),
+                              defer=AsyncMock(side_effect=defer_second)),
+                   followup=S(send=AsyncMock()))
+        tasks = [asyncio.create_task(close(first, True))]
+        try:
+            # The opener has started deleting, but the ticket record still exists.
+            await asyncio.wait_for(deleting.wait(), timeout=5)
+            self.assertEqual(tickets.owner(1, 10), 2)
+            tasks.append(asyncio.create_task(close(second, True)))
+            await asyncio.wait_for(second_deferred.wait(), timeout=5)
+            first.channel.delete.assert_awaited_once()
+            self.assertFalse(tasks[1].done())
+            release_delete.set()
+            await asyncio.wait_for(asyncio.gather(*tasks), timeout=5)
+        finally:
+            release_delete.set()
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+
+        first.channel.delete.assert_awaited_once()
+        first.followup.send.assert_awaited_once_with("Ticket closed.", ephemeral=True)
+        second.followup.send.assert_awaited_once_with(
+            "This ticket is already closed.", ephemeral=True
+        )
+        self.assertIsNone(tickets.owner(1, 10))
+        self.assertIsNone(tickets.find(1, 2))
+
     async def test_failed_delete_preserves_ticket_for_retry(self):
         close, interaction, tickets = self.make_fixture(2)
         interaction.channel.delete.side_effect = discord.Forbidden(
