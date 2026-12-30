@@ -2,9 +2,32 @@
 
 A standalone Python adaptation of Enzo's member ban, kick, and support ticket workflows. This is not the full hosted Enzo bot. Production adoption figures do not measure adoption of this edition. Staff management, automated promotions, production storage, and all production credentials are excluded.
 
+## Try the offline tests first (no Discord token needed)
+
+From the repository directory, with Python 3.11 or newer installed, create an isolated environment and run the tests:
+
+**macOS/Linux**
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m unittest -v
+```
+
+**Windows (PowerShell)**
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m unittest -v
+```
+
+No Discord account, server, application, or token is required for this test suite. It uses synthetic interactions and temporary local storage; passing it does not validate live Discord permissions or connectivity. You do not need to start the bot.
+
 ## Try it in a test Discord server
 
-1. Use Python 3.11+. Create and activate a virtual environment and run `python -m pip install -r requirements.txt`.
+1. Use Python 3.11+. Set up the virtual environment and install the requirements as shown above if you have not already done so. Activate that environment or use its Python interpreter for the commands below.
 2. Create a separate Discord application and bot. Invite it to a test server with the bot and applications.commands scopes. Use a bot you control; slash command sync replaces that application's guild command list. Do not use a production bot token.
 3. Give the bot View Channel, Send Messages, Read Message History, Manage Channels, Manage Roles, Ban Members, and Kick Members where applicable. Do not grant Administrator. Put the bot's role above the support role and moderatable members. Create a support category and dedicated support role. Administrators can still see ticket channels; do not use tickets for secrets or payment details.
 4. In your local environment set `DISCORD_TOKEN`, `DISCORD_GUILD_ID`, `SUPPORT_CATEGORY_ID`, and `SUPPORT_ROLE_ID`. Use IDs from your own server. Do not commit them or any token. This app reads environment variables and does not load a dotenv file. Optionally set `TICKET_DB` to a private writable database location.
@@ -15,7 +38,7 @@ A standalone Python adaptation of Enzo's member ban, kick, and support ticket wo
 - `/ticket-open`: a private support channel visible to the requester, configured support role, and the bot, subject to Discord administrator overrides. One open ticket per member.
 - `/ticket-close confirm:True`: deletes the channel when used by the opener, support role, or someone with Manage Channels. No transcript is saved. Local SQLite stores only guild, opener, and channel IDs and removes the mapping when closed.
 
-Run `python -m unittest -v` for local greeting, policy, and storage tests. Before a public deployment, test all five commands in a separate Discord server with a regular member, a support member, and a moderator; confirm an unrelated member cannot see the ticket.
+Before a public deployment, test all five commands in a separate Discord server with a regular member, a support member, and a moderator; confirm an unrelated member cannot see the ticket.
 
 ### Find the three configuration IDs
 
