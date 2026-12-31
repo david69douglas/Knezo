@@ -394,6 +394,17 @@ class TicketCloseTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(tickets.owner(1, 10))
         self.assertIsNone(tickets.find(1, 2))
 
+    async def test_missing_channel_during_close_clears_ticket(self):
+        close, interaction, tickets = self.make_fixture(2)
+        interaction.channel.delete.side_effect = discord.NotFound(
+            S(status=404, reason="Not Found"), "Synthetic missing channel"
+        )
+        await close(interaction, True)
+        interaction.channel.delete.assert_awaited_once()
+        self.assertIsNone(tickets.owner(1, 10))
+        self.assertIsNone(tickets.find(1, 2))
+        interaction.followup.send.assert_awaited_once_with("Ticket closed.", ephemeral=True)
+
     async def test_failed_delete_preserves_ticket_for_retry(self):
         close, interaction, tickets = self.make_fixture(2)
         interaction.channel.delete.side_effect = discord.Forbidden(
