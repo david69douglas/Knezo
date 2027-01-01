@@ -47,6 +47,30 @@ class Tests(unittest.TestCase):
         self.assertIsNotNone(client)
 
 
+class ModerationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_ban_explicitly_preserves_message_history(self):
+        client = create_client(1, 20, 30, None)
+        command = client._connection._command_tree.get_command(
+            "ban", guild=discord.Object(id=1)
+        )
+        self.assertIsNotNone(command)
+        guild = S(id=1, owner_id=99)
+        guild.me = S(id=3, guild=guild, top_role=5, guild_permissions=S(ban_members=True))
+        actor = S(id=2, guild=guild, top_role=4, guild_permissions=S(ban_members=True))
+        target = S(id=4, guild=guild, top_role=1, ban=AsyncMock())
+        interaction = S(guild=guild, user=actor, response=S(defer=AsyncMock()),
+                        followup=S(send=AsyncMock()))
+
+        await command.callback(interaction, target, "Test reason")
+
+        # Omitting the window lets discord.py default to one day of deletion.
+        target.ban.assert_awaited_once()
+        self.assertEqual(target.ban.await_args.kwargs.get("delete_message_seconds"), 0)
+        interaction.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
+        interaction.followup.send.assert_awaited_once()
+        self.assertTrue(interaction.followup.send.await_args.kwargs["ephemeral"])
+
+
 class GreetingTests(unittest.IsolatedAsyncioTestCase):
     async def test_hello_is_private_and_suppresses_mentions(self):
         client = create_client(1, 2, 3, None)
